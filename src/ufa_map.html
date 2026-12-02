@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Геомаркетинг Уфы · зоны для кофейни</title>
+  <style>@@LEAFLET_CSS@@</style>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #192e2c; background: #f2f0e9; }
+    * { box-sizing: border-box; }
+    body { margin: 0 auto; max-width: 1550px; }
+    header { padding: 24px clamp(16px, 4vw, 52px) 16px; }
+    h1 { font-size: clamp(24px, 3.7vw, 46px); letter-spacing: -.04em; margin: 0 0 6px; }
+    p { margin: 0; }
+    header p, footer, .subtitle { color: #51635c; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 22px;
+           padding: 0 clamp(16px, 4vw, 52px); }
+    #map { height: clamp(500px, 69vh, 880px); border: 1px solid #b8c5b9; border-radius: 12px;
+           background: #e3e7de; }
+    aside { background: #fffdf6; border: 1px solid #d3dacd; border-radius: 12px; padding: 17px 14px; }
+    h2 { margin: 0; font-size: 19px; }
+    .subtitle { font-size: 13px; margin: 4px 0 12px; }
+    ol { padding: 0; margin: 0; list-style: none; }
+    li + li { border-top: 1px solid #e0e4da; }
+    button.zone { display: grid; width: 100%; grid-template-columns: 24px 1fr auto;
+                  align-items: center; padding: 10px 5px; gap: 3px 8px; background: none;
+                  color: inherit; text-align: left; border: 0; font: inherit; cursor: pointer; border-radius: 5px; }
+    button.zone:hover, button[aria-pressed="true"] { background: #e7f0e8; }
+    button.zone small { grid-column: 2 / 4; color: #51635c; }
+    .rank { font-weight: 700; color: #206953; }
+    .score { font-variant-numeric: tabular-nums; }
+    .pin { border: 2px solid white; border-radius: 50%; background: #465a57; color: white;
+           font: 700 13px/26px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 5px #192e2c80; }
+    .pin.top { background: #206953; }
+    .leaflet-popup-content { min-width: 185px; line-height: 1.5; }
+    .leaflet-popup-content p { margin: 8px 0; }
+    footer { padding: 14px clamp(16px, 4vw, 52px) 20px; font-size: 13px; line-height: 1.5; }
+    footer a { color: #175641; }
+    @media (max-width: 790px) {
+      main { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      #map { height: clamp(420px, 62vh, 640px); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Где открыть кофейню в Уфе</h1>
+    <p>7 зон для сравнения · радиус 500 м · предварительная оценка</p>
+  </header>
+  <main>
+    <div id="map" aria-label="Карта семи зон Уфы"></div>
+    <aside aria-label="Рейтинг зон">
+      <h2>Рейтинг зон</h2>
+      <p class="subtitle">Базовый сценарий · баллы из 100</p>
+      <ol id="ranking"></ol>
+    </aside>
+  </main>
+  <footer>
+    Расстояния по прямой. Жители — модельная оценка WorldPop.<br>
+    <a href="https://www.openstreetmap.org/copyright">© участники OpenStreetMap</a> ·
+    <a href="https://hub.worldpop.org/geodata/summary?id=75103">WorldPop 2025</a> ·
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+  </footer>
+  <script>@@LEAFLET_JS@@</script>
+  <script id="map-data" type="application/json">@@MAP_DATA@@</script>
+  <script>
+    const data = JSON.parse(document.getElementById("map-data").textContent);
+    const map = L.map("map", {preferCanvas: true, attributionControl: false});
+    const [west, south, east, north] = data.bounds;
+    map.fitBounds([[south, west], [north, east]], {padding: [8, 8]});
+    L.control.scale({imperial: false}).addTo(map);
+    L.geoJSON(data.boundary, {
+      style: {color: "#a0b3a4", weight: 1.2, fillColor: "#fffdf6", fillOpacity: .94},
+      interactive: false
+    }).addTo(map);
+    L.geoJSON(data.basemap, {
+      style: item => item.properties.group === "river"
+        ? {color: "#7ab0c0", weight: 1.8}
+        : {color: "#c1baa8", weight: 1},
+      interactive: false
+    }).addTo(map);
+
+    function text(tag, value, className) {
+      const node = document.createElement(tag);
+      node.textContent = value;
+      if (className) node.className = className;
+      return node;
+    }
+
+    function points(features, color, fallback) {
+      return L.geoJSON(features, {
+        pointToLayer: (item, position) => L.circleMarker(position, {
+          radius: 3.2, color, fillColor: color, fillOpacity: .72, weight: .7
+        }).bindTooltip(text("span", item.properties.name || fallback))
+      });
+    }
+
+    const cafes = points(data.cafes, "#9c5425", "Кафе без названия").addTo(map);
+    const stops = points(data.stops, "#496797", "Остановка без названия");
+    const circles = L.layerGroup().addTo(map);
+    const pins = L.layerGroup().addTo(map);
+    L.control.layers({}, {
+      "Круги 500 м": circles,
+      "Кафе": cafes,
+      "Автобусные остановки": stops
+    }, {collapsed: false}).addTo(map);
+
+    const integer = new Intl.NumberFormat("ru-RU");
+    const decimal = new Intl.NumberFormat("ru-RU", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+    const list = document.getElementById("ranking");
+    for (const zone of data.zones) {
+      const [x, y] = zone.coordinates;
+      const color = zone.rank <= 3 ? "#206953" : "#465a57";
+      L.circle([y, x], {radius: 500, color, weight: 1, fillOpacity: .12, interactive: false}).addTo(circles);
+      const marker = L.marker([y, x], {
+        title: zone.name, alt: zone.name,
+        icon: L.divIcon({html: String(zone.rank), className: "pin" + (zone.rank <= 3 ? " top" : ""),
+                        iconSize: [30, 30], iconAnchor: [15, 15]})
+      }).addTo(pins);
+      const card = document.createElement("div");
+      card.append(
+        text("strong", zone.name), text("div", zone.address),
+        text("p", integer.format(zone.residents_est) + " жит. · " + zone.bus_stops + " ост. · " + zone.cafes + " кафе"),
+        text("div", "До кафе " + zone.nearest_cafe_m + " м, до остановки " + zone.nearest_stop_m + " м"),
+        text("div", "Ячейки без данных: " + decimal.format(100 * zone.nodata_cells / zone.grid_cells) + "%"),
+        text("p", "Место при весе спроса 60% — " + zone.demand_rank + ". При радиусе 800 м — " + zone.wide_rank + ".")
+      );
+      marker.bindPopup(card, {offset: [0, -12]});
+      const row = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "zone";
+      button.setAttribute("aria-pressed", "false");
+      button.append(
+        text("span", String(zone.rank).padStart(2, "0"), "rank"),
+        text("strong", zone.name), text("span", decimal.format(zone.score), "score"),
+        text("small", integer.format(zone.residents_est) + " жит. · " + zone.bus_stops + " ост. · " + zone.cafes + " кафе")
+      );
+      button.addEventListener("click", () => {
+        map.panTo([y, x], {animate: false});
+        marker.openPopup();
+      });
+      marker.on("popupopen", () => button.setAttribute("aria-pressed", "true"));
+      marker.on("popupclose", () => button.setAttribute("aria-pressed", "false"));
+      row.append(button);
+      list.append(row);
+    }
+  </script>
+</body>
+</html>
