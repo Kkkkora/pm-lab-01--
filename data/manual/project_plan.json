@@ -1,0 +1,60 @@
+{
+  "start": "2026-11-23",
+  "holidays": [],
+  "target_days": 18,
+  "buffer_days": 5,
+  "rate": 550,
+  "charter_cap": 120000,
+  "historical_hours_assumption": 60,
+  "management_hours": [4, 4, 10],
+  "risk_reserve_hours": 16,
+  "management_reserve_fraction": 0.08,
+  "other_costs": [900, 1500, 600],
+  "annual_support": 12000,
+  "annual_gross_benefit": 84000,
+  "discount_rate": 0.20,
+  "roles": {
+    "AD": "Аналитик данных",
+    "GA": "Геоаналитик",
+    "TO": "Технический организатор",
+    "MP": "Менеджер / владелец продукта"
+  },
+  "sprints": [
+    {"id": 1, "workdays": 10, "release": "v0.4"},
+    {"id": 2, "workdays": 10, "release": "v0.5"},
+    {"id": 3, "workdays": 5, "release": "v0.6-mvp"}
+  ],
+  "capacity": {
+    "AD": [22, 20, 10],
+    "GA": [22, 20, 10],
+    "TO": [22, 20, 10],
+    "MP": [22, 22, 11]
+  },
+  "tasks": [
+    {"id": "1.2", "name": "Повторная проверка среза", "o": 4, "m": 8, "p": 16, "days": 3, "deps": [], "role": "AD"},
+    {"id": "2.1", "name": "Тесты метрик зон", "o": 6, "m": 10, "p": 18, "days": 3, "deps": ["1.2"], "role": "GA"},
+    {"id": "2.2", "name": "Проверка устойчивости рейтинга", "o": 6, "m": 10, "p": 16, "days": 4, "deps": ["2.1"], "role": "GA"},
+    {"id": "5.1", "name": "Воспроизведение на чистой копии", "o": 4, "m": 8, "p": 14, "days": 4, "deps": [], "role": "TO"},
+    {"id": "5.2a", "name": "CI, контроль данных и проверка отказа", "o": 4, "m": 6, "p": 10, "days": 2, "deps": ["5.1"], "role": "AD", "original_role": "TO"},
+    {"id": "3.1", "name": "Проверка слоёв офлайн-карты", "o": 7, "m": 12, "p": 24, "days": 4, "deps": ["2.1", "5.2a"], "role": "TO"},
+    {"id": "3.2", "name": "Приёмка карточек на карте", "o": 5, "m": 9, "p": 17, "days": 3, "deps": ["3.1", "2.2"], "role": "TO"},
+    {"id": "4.1", "name": "Критерии выезда и сверки", "o": 4, "m": 8, "p": 15, "days": 4, "deps": ["2.1"], "role": "MP"},
+    {"id": "4.2", "name": "Проверка выгрузок и выводов", "o": 5, "m": 9, "p": 16, "days": 3, "deps": ["2.2", "3.2", "4.1"], "role": "MP"},
+    {"id": "5.2b", "name": "Проверка комплекта к передаче", "o": 3, "m": 6, "p": 12, "days": 2, "deps": ["4.2", "5.2a"], "role": "TO"}
+  ],
+  "model": {
+    "seed": 542026,
+    "iterations": 10000,
+    "risks": [
+      {"id": "R1", "task": "1.2", "before": [0.45, 3, 6], "after": [0.18, 1.5, 3]},
+      {"id": "R4", "task": "2.2", "before": [0.35, 2.5, 5], "after": [0.15, 1.5, 3]},
+      {"id": "R5", "task": "5.1", "before": [0.30, 2, 4], "after": [0.10, 1, 2]},
+      {"id": "R7", "task": "3.1", "before": [0.28, 3, 6], "after": [0.10, 1.5, 3]}
+    ],
+    "decision": [
+      {"name": "Оставить текущий срез", "fixed_hours": 0, "probability": 0.45, "remediation_hours": 14, "delay": 3},
+      {"name": "Выборочная сверка топ-3", "fixed_hours": 4, "probability": 0.18, "remediation_hours": 8, "delay": 1.5},
+      {"name": "Обследовать все семь зон", "fixed_hours": 12, "probability": 0.08, "remediation_hours": 5, "delay": 1}
+    ]
+  }
+}
